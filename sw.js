@@ -1,11 +1,11 @@
 const prefix = "om-" + self.registration.scope + "-",
-  cache = prefix + "83344415d30df205";
+  cache = prefix + "698fc392b2e9675b";
 self.oninstall = (e) =>
   e.waitUntil(
     caches
       .open(cache)
       .then((c) =>
-        c.addAll(["./","192.png","512.png","Font-LICENSE","index.html","lucide-react-LICENSE","manifest.webmanifest","react-LICENSE","react-dom-LICENSE","scheduler-LICENSE","assets/font-B6Sd7_ZV.woff2","assets/index-5vwTz1tV.css","assets/index-Cpu7xby1.js","assets/ridge-9RH3VOs6.webp"]),
+        c.addAll(["./","192.png","512.png","Font-LICENSE","index.html","lucide-react-LICENSE","manifest.webmanifest","react-LICENSE","react-dom-LICENSE","scheduler-LICENSE","assets/font-B6Sd7_ZV.woff2","assets/index-CKz3cmV2.js","assets/index-uc7dMgsr.css","assets/ridge-9RH3VOs6.webp"].map(path => new Request(path, {cache:"reload"}))),
       ),
   );
 self.onactivate = (e) =>

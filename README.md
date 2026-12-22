@@ -1,30 +1,27 @@
-# One More • React 19 + Vite
-Use Node 22.12+ or 24. Run npm ci and npm run dev to develop. Run npm run build and npm run preview to verify offline support in the production build. Each build generates dist/sw.js and a fresh content-based cache version.
+# One More 2.0 · React PWA
 
-For GitHub Pages upload the contents of dist (or the separate Pages ZIP after extraction) to the repository root. Select Settings → Pages → Deploy from a branch → main → / (root) → Save. Visit the HTTPS site online once before using offline. Install via your browser menu. Close all app tabs after an update to activate the new worker.
+This repository includes the compiled GitHub Pages site at the root. The same root also contains the editable React source. The separate Pages archive contains only the deployable files.
 
-Choose Focus to log a minimum, regular target or optional longer session. The round check logs a target directly. The timer is optional and completion is manual. Tap a previous date to catch up on logging. Streaks count scheduled days with any check-in. Skipped rest days are neutral. Customize activities and repeat days under Routines. Edits affect today and later dates. The time labels use the device clock. Practice tips rotate weekly.
+## Upgrade
 
-Data stays in localStorage per browser and app path. Use Settings to export and restore JSON when changing browsers or moving from the standalone HTML. Import replaces the current plan and history. Backups omit active timers. Use one tab at a time. No background notifications or cloud sync. Never upload a backup to a public repo.
+Export from Settings before upgrading. Use the same site origin, path, browser profile and device to retain the existing oneMorePlannerV1 storage key. Open the site online after installation, then close all tabs and installed windows and reopen to activate a waiting update. Settings should display 2.0.0. Do not clear site storage. Offline use requires a successful initial online load. Install through the browser menu on Android or desktop, or Share → Add to Home Screen in Safari.
 
-Independent application inspired by Ed Mylett’s The Power of One More.
+The app stores data locally, with no account or cloud sync. Use one tab at a time. JSON exports include personal reflections and relationship notes in plain text and exclude the current timer. Keep backups private. Import replaces local data after validation and confirmation. v1.3 and earlier planner backups are supported. Retain the original backup before upgrading or rolling back.
 
-## v1.3.0 release
+## Daily workflow
 
-- v1.1 — Identity & purpose: personal vision, per-routine identity and purpose, scheduled commitment history and session evidence.
-- v1.2 — Habit cues and action standards: optional existing-habit cue and concrete minimum, target and one-more actions for each routine.
-- v1.3 — Recovery and accumulated practice: fresh-start prompts for the previous missed scheduled occurrence, recovery via the minimum, mini-day completion counts, 30-day one-more metrics and an illustrative extra-time calculator.
+- v1.4 · Rate mood, energy and motivation from 1 to 5. Tap again to clear. Minimum mode affects quick checks and new focus sessions for the chosen day. Journal → Daily offers a trigger, reframe and courage exercise.
+- v1.5 · Set a goal and closing note for each period. Log interruptions separately. Enter actual focus minutes when checking in, or copy whole elapsed minutes from a running or paused timer. Pause during interruptions. The quick check records an effort standard only.
+- v1.6 · Progress supports 7, 28 and 84 days plus month to date, an activity filter, interactive calendar, effort mix, recovery, interruptions and mood association. Older entries with no actual minutes remain unmeasured. The earlier One More impact panel uses the selected effort standard. The activity filter applies to the Consistency card only. Set an output unit and a cumulative goal in Routines. Use lessons for a course, applications for career work, or words for writing. Pace estimates use up to 28 calendar days, require at least seven days of history and matching output units. They assume a steady pace. Mood correlations need at least five paired scheduled days with variation in both measures. Suggestions use simple rules.
+- v1.7 · Journal → People records connections and service. Optional dated follow-ups stay in the app and send no messages or notifications.
+- v1.8 · Daily notes and Monday-based weekly reviews carry the next action and priority forward. Use the date picker to revisit any day since the plan started.
+- v1.9 · Settings offers Sunrise, Forest and Midnight themes, compact spacing and reduced motion. System reduced-motion preferences are respected.
+- v2.0 · Integrated build, backup validation, service worker cache refresh, and regression tests. A recovery in the selected period requires a completed routine immediately following a missed scheduled occurrence within that period. Streaks count scheduled days with a check-in.
 
-This is an independent implementation of practical themes from the supplied video analysis, not an official edition of the book or a promise of tripled productivity. Extra minutes are based on logged effort; the calculator is a scenario, not a prediction. Recovery requires a missed scheduled occurrence, not a rest day. A minimum counts as a completed commitment; extra effort is optional.
+## Build and test
 
-### Upgrade safely
+Use Node 22.12+ or 24. Run npm ci, npm test, npm run build. Run npm run dev for development. Vite reads source.html and main.jsx via vite.config.js. Keep the compiled index.html in the root. Copy all contents of dist into the root after building, including assets, manifest and sw.js. Keep .nojekyll. Never deploy source.html as index.html. Avoid committing node_modules, personal data or local test artifacts.
 
-Export a JSON backup from Settings before updating. Keep the same browser profile, origin and app path to retain existing local data. The storage key and historical plan/check-in structure are unchanged, with only optional fields added. Legacy backups are accepted; new backups include the new fields. Importing a backup replaces local history and plans, so export first. If moving to a new URL or device, restore the backup there. Do not upload personal backups to a public repository.
+For the two browser suites, extract the complete repository to a directory named one-more. From the parent serve on 127.0.0.1 port 8013 using python -m http.server 8013 --bind 127.0.0.1. In a second shell in the parent, with Python Playwright installed and CHROME pointing to a Chromium executable, run python one-more/tests/browser.py and python one-more/tests/journey.py. Tests use disposable browser profiles and generate synthetic backups and screenshots in the working directory. From the project root run python tests/upgrade.py /path/to/One-More-v1.3-GitHub-Pages.zip for the cache upgrade test after npm run build.
 
-### Verification
-
-Run `npm ci`, `npm test`, and `npm run build`. The nine model tests cover legacy and new data, scheduled recovery, extra-time accounting and validation. To run the optional Python Playwright browser regression suite, extract the source into a directory named `react`, install Python Playwright and Chromium, serve its parent directory with `python -m http.server 8012 --bind 127.0.0.1`, then from the parent run `CHROME=/path/to/chromium python react/tests/browser.py`. The browser test exercises legacy state, identity, cue and action editing, minimum recovery, timer resume, one-more upgrades, custom routines, responsive layout, offline loading and legacy/new JSON restore. It uses synthetic data only. Screenshots and backups generated by this test are disposable. Physical-device PWA installation was not tested.
-
-## Publishing from main
-
-GitHub Pages serves the compiled index.html and assets at the repository root. Edit source.html for HTML template changes. Vite reads that template for development and production builds. After editing the app, run npm test and npm run build, then copy the contents of dist into the repository root, including assets and sw.js. Commit the build output alongside the source changes. Keep source.html separate from index.html. Keep node_modules, dist and personal backups out of Git.
+Tested in Chromium with simulated viewport widths. Physical installation and a public v2.0 deployment remain unverified. Independent project inspired by Ed Mylett's The Power of One More.

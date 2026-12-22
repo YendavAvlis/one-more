@@ -5,7 +5,7 @@ self.oninstall = (e) =>
     caches
       .open(cache)
       .then((c) =>
-        c.addAll(FILES),
+        c.addAll(FILES.map(path => new Request(path, {cache:"reload"}))),
       ),
   );
 self.onactivate = (e) =>

@@ -1,5 +1,5 @@
 // Keep the legacy storage schema and use additive fields for v1.3.
-export const VERSION = "1.3.0";
+export const VERSION = "2.0.0";
 const localDate = (d) =>
   [
     d.getFullYear(),

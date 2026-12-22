@@ -1,16 +1,16 @@
-"""Run against production build via http://127.0.0.1:8012/react/dist/"""
+"""Run against production build via http://127.0.0.1:8013/one-more/"""
 import json, datetime, os, pathlib
 from playwright.sync_api import sync_playwright
 D=datetime.date.today()
 today=str(D); yesterday=str(D-datetime.timedelta(days=1)); earlier=str(D-datetime.timedelta(days=2))
 t={'id':'0','name':'Finance studies','p':0,'pic':0,'task':'Study TVM','mins':[10,45,55],'days':list(range(7))}
 seed={'first':earlier,'plans':{earlier:[t]},'logs':{earlier:{'0':{'mode':1,'min':45}}},'notes':{earlier:'Legacy reflection'},'timer':None}
-key='oneMorePlannerV1:/react/dist/'
+key='oneMorePlannerV1:/one-more/'
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.environ.get('CHROME','/tmp/chromium'),args=['--no-sandbox','--disable-gpu','--no-zygote','--single-process','--disable-dev-shm-usage'])
  c=b.new_context(viewport={'width':1280,'height':900})
  a=c.new_page();a.set_default_timeout(3000);errors=[];a.on('pageerror',lambda e:errors.append(str(e)))
- url='http://127.0.0.1:8012/react/dist/'
+ url='http://127.0.0.1:8013/one-more/'
  a.goto(url);a.evaluate('(args)=>localStorage.setItem(...args)',[key,json.dumps(seed)]);a.reload()
  assert a.get_by_text('Fresh start').is_visible()
  a.get_by_role('button',name='Purpose',exact=True).click()
@@ -41,7 +41,7 @@ with sync_playwright() as p:
  assert '1 of 1' in a.inner_text('.meter')
  a.get_by_role('button',name='Progress',exact=True).click()
  assert a.get_by_text('One More impact').is_visible()
- assert a.locator('.impact-stats').first.inner_text().startswith('1\nExtra actions\n10m\n')
+ assert a.locator('.impact-stats').filter(has_text='Extra actions').first.inner_text().startswith('1\nExtra actions\n10m\n')
  a.get_by_text('Explore accumulated practice time').click()
  a.get_by_role('spinbutton',name='Additional minutes per session').fill('20')
  a.get_by_label('Practice days per week').select_option('3')
