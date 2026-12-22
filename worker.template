@@ -1,0 +1,35 @@
+const prefix = "om-" + self.registration.scope + "-",
+  cache = prefix + "VERSION";
+self.oninstall = (e) =>
+  e.waitUntil(
+    caches
+      .open(cache)
+      .then((c) =>
+        c.addAll(FILES),
+      ),
+  );
+self.onactivate = (e) =>
+  e.waitUntil(
+    caches
+      .keys()
+      .then((a) =>
+        Promise.all(
+          a
+            .filter((k) => k.startsWith(prefix) && k !== cache)
+            .map((k) => caches.delete(k)),
+        ),
+      )
+      .then(() => clients.claim()),
+  );
+self.onfetch = (e) => {
+  if (e.request.method === "GET")
+    e.respondWith(
+      caches
+        .open(cache)
+        .then(
+          async (c) =>
+            (await c.match(e.request, { ignoreSearch: true })) ||
+            fetch(e.request),
+        ),
+    );
+};
