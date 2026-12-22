@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {standardAction,recoveryFor,makeCheckin,metrics,validateExtras,previousOccurrence} from '../model.mjs';
+const t={id:'0',name:'Finance',task:'Study TVM',days:[0,2,4],mins:[10,45,55],p:0,pic:0};
+const start='2026-12-14',wed='2026-12-16',fri='2026-12-18';
+const sample=()=>({first:start,plans:{[start]:[t]},logs:{},notes:{}});
+test('legacy backup validates without additions',()=>assert.equal(validateExtras(sample()),true));
+test('new fields validate, invalid data rejected',()=>{const d=sample();d.vision='Learn';d.plans[start]=[{...t,identity:'Learner',purpose:'Transition',cue:'Coffee',actions:['One','Two','Three']}];assert(validateExtras(d));d.plans[start][0].actions=[123,'',''];assert(!validateExtras(d))});
+test('custom standards and legacy fallback',()=>{assert.equal(standardAction(t,1),t.task);assert.equal(standardAction({...t,actions:['Read','Solve','Review']},2),'Review')});
+test('new routine never creates fictitious missed occurrence',()=>assert.equal(recoveryFor(sample(),start,t),null));
+test('previous scheduled day ignores rest days',()=>assert.equal(previousOccurrence(sample(),wed,t.id),start));
+test('recovery marks previous missed occurrence and does not complete missed day',()=>{const d=sample();d.logs[wed]={'0':makeCheckin(d,wed,t,0,'Solved',true)};assert.equal(d.logs[wed]['0'].recoveredFrom,start);assert(!d.logs[start]);assert.equal(recoveryFor(d,wed,t),null);assert.equal(recoveryFor(d,fri,t),null);assert.equal(metrics(d,wed).recovered,1)});
+test('legacy completed occurrence prevents recovery',()=>{let d=sample();d.logs[start]={'0':{mode:1,min:45}};assert.equal(recoveryFor(d,wed,t),null)});
+test('extra upgrade counts once and preserves prior recovery',()=>{let d=sample();d.logs[wed]={'0':makeCheckin(d,wed,t,0,'First',true)};d.logs[wed]['0']=makeCheckin(d,wed,t,2,'Extra');assert.deepEqual(metrics(d,wed),{planned:2,done:1,extra:1,extraMinutes:10,recovered:1,rate:50});assert.equal(d.logs[wed]['0'].evidence,'Extra');assert(validateExtras(d));d.logs[start]={'0':{mode:1,min:45}};assert.equal(metrics(d,wed).recovered,0)});
+test('legacy extra session uses historical target',()=>{let d=sample();d.logs[start]={'0':{mode:2,min:55}};d.plans[wed]=[{...t,mins:[10,30,40]}];assert.equal(metrics(d,wed).extraMinutes,10)});

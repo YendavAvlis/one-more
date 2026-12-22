@@ -1,0 +1,81 @@
+"""Run against production build via http://127.0.0.1:8012/react/dist/"""
+import json, datetime, os, pathlib
+from playwright.sync_api import sync_playwright
+D=datetime.date.today()
+today=str(D); yesterday=str(D-datetime.timedelta(days=1)); earlier=str(D-datetime.timedelta(days=2))
+t={'id':'0','name':'Finance studies','p':0,'pic':0,'task':'Study TVM','mins':[10,45,55],'days':list(range(7))}
+seed={'first':earlier,'plans':{earlier:[t]},'logs':{earlier:{'0':{'mode':1,'min':45}}},'notes':{earlier:'Legacy reflection'},'timer':None}
+key='oneMorePlannerV1:/react/dist/'
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.environ.get('CHROME','/tmp/chromium'),args=['--no-sandbox','--disable-gpu','--no-zygote','--single-process','--disable-dev-shm-usage'])
+ c=b.new_context(viewport={'width':1280,'height':900})
+ a=c.new_page();a.set_default_timeout(3000);errors=[];a.on('pageerror',lambda e:errors.append(str(e)))
+ url='http://127.0.0.1:8012/react/dist/'
+ a.goto(url);a.evaluate('(args)=>localStorage.setItem(...args)',[key,json.dumps(seed)]);a.reload()
+ assert a.get_by_text('Fresh start').is_visible()
+ a.get_by_role('button',name='Purpose',exact=True).click()
+ a.get_by_role('textbox',name='What do you want your life to stand for?').fill('Build a finance career')
+ a.get_by_role('button',name='Edit identity for Finance studies').click()
+ for n,v in [('identity','I am a finance analyst'),('purpose','Build financial literacy'),('cue','breakfast')]:a.locator('[name='+n+']').fill(v)
+ for i,v in enumerate(['Solve one question','Solve five questions','Explain an additional solution']):a.locator('[name=action]').nth(i).fill(v)
+ a.get_by_role('button',name='Save routine').click()
+ assert a.get_by_text('I am a finance analyst').is_visible()
+ a.screenshot(path='purpose-test.png')
+ a.get_by_role('button',name='Today',exact=True).click()
+ assert a.get_by_text('After breakfast',exact=True).is_visible()
+ a.get_by_role('button',name='Restart',exact=True).click()
+ assert a.get_by_text('Solve one question',exact=False).is_visible()
+ a.get_by_role('button',name='Start timer').click();a.reload()
+ a.get_by_role('button',name='Focus session').click()
+ assert a.get_by_role('button',name='Pause').is_visible()
+ a.get_by_role('button',name='Pause').click()
+ a.get_by_role('textbox',name='Session evidence').fill('Solved TVM question')
+ a.get_by_role('button',name='Log minimum · 10 min').click()
+ assert not a.get_by_text('Fresh start').count()
+ assert a.get_by_text('Restart logged').is_visible()
+ a.get_by_role('button',name='Focus session').click()
+ a.get_by_role('button',name='One more 55 min').click()
+ assert a.get_by_text('Explain an additional solution',exact=False).is_visible()
+ a.get_by_role('textbox',name='Session evidence').fill('Explained two solutions')
+ a.get_by_role('button',name='Log one more · 55 min').click()
+ assert '1 of 1' in a.inner_text('.meter')
+ a.get_by_role('button',name='Progress',exact=True).click()
+ assert a.get_by_text('One More impact').is_visible()
+ assert a.locator('.impact-stats').first.inner_text().startswith('1\nExtra actions\n10m\n')
+ a.get_by_text('Explore accumulated practice time').click()
+ a.get_by_role('spinbutton',name='Additional minutes per session').fill('20')
+ a.get_by_label('Practice days per week').select_option('3')
+ assert a.get_by_text('52.0h').is_visible()
+ a.get_by_role('button',name='Purpose',exact=True).click()
+ assert a.get_by_text('Explained two solutions').is_visible()
+ a.set_viewport_size({'width':375,'height':820});a.screenshot(path='purpose-mobile-test.png')
+ assert a.evaluate('document.documentElement.scrollWidth <= innerWidth')
+ a.get_by_role('button',name='Today',exact=True).click();a.screenshot(path='today-mobile-test.png')
+ a.get_by_role('button',name='Add routine').click()
+ a.locator('[name=activity]').fill('Reading');a.locator('[name=task]').fill('Read one page')
+ a.get_by_role('button',name='Save routine').click()
+ assert '1 of 2' in a.inner_text('.meter')
+ a.evaluate('navigator.serviceWorker.ready');a.reload();c.set_offline(True);a.reload()
+ assert '1 of 2' in a.inner_text('.meter')
+ a.get_by_role('button',name='Purpose',exact=True).click()
+ assert a.get_by_role('textbox',name='What do you want your life to stand for?').input_value()=='Build a finance career'
+ a.get_by_role('button',name='Settings').click()
+ with a.expect_download() as dl:a.click('#export')
+ dl.value.save_as('v13-test-backup.json')
+ exported=json.loads(pathlib.Path('v13-test-backup.json').read_text())
+ assert exported['logs'][earlier]==seed['logs'][earlier]
+ assert exported['notes']==seed['notes']
+ assert yesterday not in exported['logs']
+ assert exported['logs'][today]['0']['recoveredFrom']==yesterday
+ assert exported['plans'][earlier]==seed['plans'][earlier]
+ a.on('dialog',lambda d:d.accept())
+ pathlib.Path('legacy-test-backup.json').write_text(json.dumps(seed))
+ a.set_input_files('#restore','legacy-test-backup.json');a.wait_for_timeout(400)
+ assert a.get_by_text('Fresh start').is_visible()
+ a.get_by_role('button',name='Settings').click()
+ a.set_input_files('#restore','v13-test-backup.json');a.wait_for_timeout(400)
+ assert '1 of 2' in a.inner_text('.meter')
+ a.get_by_role('button',name='Purpose',exact=True).click()
+ assert a.get_by_text('Explained two solutions').is_visible()
+ assert not errors,errors
+ print('PASS: legacy migration, identity/vision, cue/standards, recovery, timer reload, optional extra, compound calculator, custom routines, mobile width, offline and both backup formats')

@@ -34,7 +34,17 @@ import {
   Pencil,
   X,
 } from "lucide-react";
+import { Compass, Fingerprint, RotateCcw, Sparkles, Link2 } from "lucide-react";
 import "./style.css";
+import {
+  VERSION,
+  identityHints,
+  standardAction,
+  recoveryFor,
+  makeCheckin,
+  metrics,
+  validateExtras,
+} from "./model.mjs";
 const icons = [
   ChartNoAxesCombined,
   Crown,
@@ -196,10 +206,18 @@ function App() {
     return n;
   }
 
-  function complete(t, mode) {
+  function complete(t, mode, evidence = "", recover = false) {
     change((d) => {
       if (mode === null) delete d.logs[view][t.id];
-      else (d.logs[view] ??= {})[t.id] = { mode, min: t.mins[mode] };
+      else
+        (d.logs[view] ??= {})[t.id] = makeCheckin(
+          d,
+          view,
+          t,
+          mode,
+          evidence,
+          recover || !!recoveryFor(d, view, t),
+        );
       if (d.timer?.id === t.id && d.timer.date === view) d.timer = null;
     });
     show(null);
@@ -234,16 +252,18 @@ function App() {
             One More
           </strong>
           <nav>
-            {[LayoutDashboard, ListChecks, ChartColumn].map((Icon, i) => (
-              <button
-                key={i}
-                className={page === i ? "active" : ""}
-                onClick={() => go(i)}
-              >
-                <Icon />
-                {["Today", "Routines", "Progress"][i]}
-              </button>
-            ))}
+            {[LayoutDashboard, ListChecks, Compass, ChartColumn].map(
+              (Icon, i) => (
+                <button
+                  key={i}
+                  className={page === i ? "active" : ""}
+                  onClick={() => go(i)}
+                >
+                  <Icon />
+                  {["Today", "Routines", "Purpose", "Progress"][i]}
+                </button>
+              ),
+            )}
           </nav>
           <button
             aria-label="Settings"
@@ -259,7 +279,9 @@ function App() {
             Storage unavailable. Export a backup before closing.
           </p>
         )}
-        {page === 1 ? (
+        {page === 2 ? (
+          <Purpose />
+        ) : page === 1 ? (
           <>
             <div className="row top">
               <h2>Routines</h2>
@@ -280,7 +302,7 @@ function App() {
               <section>
                 <div className="row top">
                   <h2>
-                    {page === 2
+                    {page === 3
                       ? "Progress"
                       : view === current
                         ? "Today’s plan"
@@ -294,29 +316,36 @@ function App() {
                     page === 0 && add
                   )}
                 </div>
-                {page === 2 ? (
+                {page === 3 ? (
                   <Progress />
                 ) : (
-                  periods.map((p, i) => {
-                    const Icon = [Sunrise, Sun, Moon][i],
-                      tasks = list(view).filter((t) => t.p === i);
-                    return (
-                      <React.Fragment key={p}>
-                        <div className="tag period">
-                          <Icon />
-                          {p}
-                          <small>
-                            · {["Before noon", "12 – 6 pm", "After 6 pm"][i]}
-                          </small>
-                        </div>
-                        {tasks.length ? (
-                          tasks.map((t) => <Task key={t.id} t={t} />)
-                        ) : (
-                          <small>No routines planned</small>
-                        )}
-                      </React.Fragment>
-                    );
-                  })
+                  <>
+                    <Recovery />{" "}
+                    {periods.map((p, i) => {
+                      const Icon = [Sunrise, Sun, Moon][i],
+                        tasks = list(view).filter((t) => t.p === i);
+                      return (
+                        <React.Fragment key={p}>
+                          <div className="tag period">
+                            <Icon />
+                            {p}
+                            <small>
+                              · {["Before noon", "12 – 6 pm", "After 6 pm"][i]}
+                            </small>
+                            <span className="period-count">
+                              {tasks.filter((t) => log(view, t)).length}/
+                              {tasks.length}
+                            </span>
+                          </div>
+                          {tasks.length ? (
+                            tasks.map((t) => <Task key={t.id} t={t} />)
+                          ) : (
+                            <small>No routines planned</small>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </>
                 )}
               </section>
               <aside>
@@ -403,6 +432,17 @@ function Task({ t, edit }) {
       <button className="copy" onClick={open}>
         <h3>{t.name}</h3>
         <small>{t.task}</small>
+        {t.cue && (
+          <small className="cue">
+            <Link2 /> After {t.cue}
+          </small>
+        )}
+        {l?.mode === 2 && (
+          <span className="mini-badge">One more completed</span>
+        )}
+        {l?.recoveredFrom && !db.logs[l.recoveredFrom]?.[t.id] && (
+          <span className="mini-badge recovery-tag">Restart logged</span>
+        )}
         <div className="tag meta">
           <Clock3 />
           {edit
@@ -550,6 +590,7 @@ function Progress() {
           </div>
         ))}
       </section>
+      <Impact />
       <section className="card">
         <h3>Daily history</h3>
         {a.map((k) => (
@@ -567,7 +608,219 @@ function Progress() {
     </>
   );
 }
-function Modal({ type, t }) {
+function Purpose() {
+  const { db, change, current, plan, show } = usePlan();
+  const routines = plan(current);
+  return (
+    <>
+      <div className="row top">
+        <div>
+          <h2>Identity & purpose</h2>
+          <p className="muted">
+            Connect your daily commitments to who you want to become.
+          </p>
+        </div>
+      </div>
+      <section className="card vision-card">
+        <h3 className="tag">
+          <Compass /> Personal vision
+        </h3>
+        <label>
+          What do you want your life to stand for?
+          <textarea
+            rows={3}
+            maxLength={2000}
+            value={db.vision || ""}
+            placeholder="What matters most to me, and why?"
+            onChange={(e) => {
+              const value = e.target.value;
+              change((d) => (d.vision = value));
+            }}
+          />
+        </label>
+        <small>Private to this device · included in backups</small>
+      </section>
+      <div className="purpose-grid">
+        {routines.map((t) => {
+          const Icon = icons[t.pic],
+            m = metrics(db, current, t.id);
+          return (
+            <section className="card purpose-card" key={t.id}>
+              <div className="row">
+                <div className="tile-name">
+                  <div className={"tile c" + t.pic}>
+                    <Icon />
+                  </div>
+                  <h3>{t.name}</h3>
+                </div>
+                <button
+                  aria-label={"Edit identity for " + t.name}
+                  onClick={() => show({ type: "editor", t })}
+                >
+                  <Pencil />
+                </button>
+              </div>
+              <p className={t.identity ? "identity-title" : "muted"}>
+                {t.identity || "Define who you want to become."}
+              </p>
+              <p className="muted">
+                {t.purpose || "Add your personal reason for practicing."}
+              </p>
+              <div className="purpose-evidence">
+                <div className="row">
+                  <b>
+                    {m.done} of {m.planned}
+                  </b>
+                  <small>{m.rate}%</small>
+                </div>
+                <div className="track">
+                  <div style={{ width: m.rate + "%" }} />
+                </div>
+                <small>Scheduled commitments met · last 30 days</small>
+              </div>
+              <p className="muted">Evidence from your actions</p>
+              <Evidence id={t.id} />
+              <button
+                className="wide soft"
+                onClick={() => show({ type: "editor", t })}
+              >
+                Edit purpose & standards
+              </button>
+            </section>
+          );
+        })}
+        {!routines.length && (
+          <p>No routines yet. Add one on the Routines page.</p>
+        )}
+      </div>
+    </>
+  );
+}
+function Evidence({ id }) {
+  const { db, current } = usePlan();
+  const items = Object.keys(db.logs)
+    .filter((k) => k <= current && db.logs[k][id])
+    .sort()
+    .reverse()
+    .slice(0, 3);
+  return items.length ? (
+    <div className="evidence-list">
+      {items.map((k) => (
+        <div key={k}>
+          <small>
+            {fmt(k)} · {modes[db.logs[k][id].mode]}
+          </small>
+          <p>{db.logs[k][id].evidence || "Commitment logged"}</p>
+        </div>
+      ))}
+    </div>
+  ) : (
+    <p className="muted">Your completed check-ins will appear here.</p>
+  );
+}
+function Recovery() {
+  const { db, current, view, list, show } = usePlan();
+  if (view !== current) return null;
+  const missed = list(view)
+    .map((t) => ({ t, previous: recoveryFor(db, view, t) }))
+    .filter((x) => x.previous);
+  if (!missed.length) return null;
+  return (
+    <section className="card recovery-card">
+      <h3 className="tag">
+        <RotateCcw /> Fresh start
+      </h3>
+      <p className="muted">
+        A missed commitment is a chance to restart. Try your minimum today; no
+        extra work is owed.
+      </p>
+      {missed.map(({ t, previous }) => (
+        <div className="restart-row" key={t.id}>
+          <div>
+            <b>{t.name}</b>
+            <small>
+              Last missed: {fmt(previous)} · {t.mins[0]} min minimum
+            </small>
+          </div>
+          <button
+            className="soft"
+            onClick={() => show({ type: "focus", t, recover: true })}
+          >
+            Restart
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+function Impact() {
+  const { db, view } = usePlan(),
+    v = metrics(db, view);
+  const [extra, setExtra] = useState(10),
+    [perWeek, setPerWeek] = useState(5);
+  return (
+    <section className="card impact-card">
+      <h3 className="tag">
+        <Sparkles /> One More impact
+      </h3>
+      <div className="impact-stats">
+        <div>
+          <b>{v.extra}</b>
+          <small>Extra actions</small>
+        </div>
+        <div>
+          <b>{v.extraMinutes}m</b>
+          <small>Logged extra time</small>
+        </div>
+        <div>
+          <b>{v.recovered}</b>
+          <small>Restarts</small>
+        </div>
+      </div>
+      <small>
+        Last 30 days · extra time is logged time above the target, not measured
+        focus time.
+      </small>
+      <details className="editor-section">
+        <summary>Explore accumulated practice time</summary>
+        <label>
+          Additional minutes per session{" "}
+          <input
+            type="number"
+            min={1}
+            max={60}
+            value={extra}
+            onChange={(e) =>
+              setExtra(Math.max(1, Math.min(60, Number(e.target.value) || 1)))
+            }
+          />
+        </label>
+        <label>
+          Practice days per week{" "}
+          <select value={perWeek} onChange={(e) => setPerWeek(+e.target.value)}>
+            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+        <div className="impact-stats">
+          {[1, 13, 52].map((w, i) => (
+            <div key={w}>
+              <b>{((extra * perWeek * w) / 60).toFixed(1)}h</b>
+              <small>{["Week", "Quarter", "Year"][i]}</small>
+            </div>
+          ))}
+        </div>
+        <small>
+          Illustrative time accumulation. Extra effort is optional and does not
+          guarantee skill gains.
+        </small>
+      </details>
+    </section>
+  );
+}
+
+function Modal({ type, t, recover }) {
   const ref = useRef(),
     { show } = usePlan();
   useEffect(() => {
@@ -594,7 +847,7 @@ function Modal({ type, t }) {
       ) : type === "editor" ? (
         <Editor routine={t} />
       ) : (
-        <Focus t={t} />
+        <Focus t={t} recover={recover} />
       )}
     </dialog>
   );
@@ -620,9 +873,17 @@ function Editor({ routine }) {
     )
       return;
     change((db) => {
-      db.plans[current] = plan(current).filter((x) => x.id !== id);
-      if (v) db.plans[current].push(v);
-      if (id && db.timer?.id === id) db.timer = null;
+      db.plans[current] = id
+        ? plan(current).flatMap((x) => (x.id === id ? (v ? [v] : []) : [x]))
+        : [...plan(current), v];
+      if (
+        id &&
+        db.timer?.id === id &&
+        (!v ||
+          !v.days.includes(weekday(current)) ||
+          JSON.stringify(v.mins) !== JSON.stringify(t.mins))
+      )
+        db.timer = null;
       if (id && (!v || !v.days.includes(weekday(current))) && db.logs[current])
         delete db.logs[current][id];
     });
@@ -649,6 +910,10 @@ function Editor({ routine }) {
       id: id || crypto.randomUUID(),
       name,
       task,
+      identity: f.get("identity").trim(),
+      purpose: f.get("purpose").trim(),
+      cue: f.get("cue").trim(),
+      actions: f.getAll("action").map((v) => v.trim()),
       days,
       mins,
       p: +f.get("p"),
@@ -692,6 +957,60 @@ function Editor({ routine }) {
           </label>
         ))}
       </div>
+      <details className="editor-section" open>
+        <summary>Your identity & purpose</summary>
+        <label>
+          Who are you becoming?
+          <input
+            name="identity"
+            maxLength={240}
+            defaultValue={t.identity || ""}
+            placeholder={identityHints[t.pic]?.[0] || "I am becoming..."}
+          />
+        </label>
+        <label>
+          Why does this matter?
+          <textarea
+            rows={2}
+            name="purpose"
+            maxLength={400}
+            defaultValue={t.purpose || ""}
+            placeholder={identityHints[t.pic]?.[1] || "A meaningful reason"}
+          />
+        </label>
+      </details>
+      <details className="editor-section" open>
+        <summary>Habit cue & action standards</summary>
+        <label>
+          Start after this existing habit
+          <input
+            name="cue"
+            maxLength={180}
+            defaultValue={t.cue || ""}
+            placeholder={
+              identityHints[t.pic]?.[2]?.replace("After ", "") ||
+              "e.g. brushing my teeth"
+            }
+          />
+        </label>
+        {modes.map((m, i) => (
+          <label key={m}>
+            {m} action
+            <input
+              name="action"
+              maxLength={180}
+              defaultValue={t.actions?.[i] || ""}
+              placeholder={
+                identityHints[t.pic]?.[i + 3] || standardAction(t, i)
+              }
+            />
+          </label>
+        ))}
+        <small>
+          Leave action fields blank to use the main activity. The extra effort
+          is optional.
+        </small>
+      </details>
       Repeat
       <div className="days">
         {days.map((x, i) => (
@@ -737,14 +1056,15 @@ function Editor({ routine }) {
     </form>
   );
 }
-function Focus({ t }) {
+function Focus({ t, recover = false }) {
   const { db, change, log, view, current, complete } = usePlan(),
     timer = db.timer,
     active = timer?.id === t.id && timer.date === view;
   const [mode, choose] = useState(
-      active ? timer.mode : (log(view, t)?.mode ?? 1),
+      active ? timer.mode : (log(view, t)?.mode ?? (recover ? 0 : 1)),
     ),
     [, refresh] = useState(0);
+  const [evidence, setEvidence] = useState(log(view, t)?.evidence || "");
   useEffect(() => {
     if (active && timer.end) {
       let h = setInterval(() => refresh((n) => n + 1), 500);
@@ -773,7 +1093,23 @@ function Focus({ t }) {
   }
   return (
     <>
-      <p>{t.task}</p>
+      {t.identity && (
+        <p className="identity-line">
+          <Fingerprint />
+          {t.identity}
+        </p>
+      )}
+      {t.cue && <p className="muted">After {t.cue}, begin this routine.</p>}
+      {recover && (
+        <p className="hint recovery-hint">
+          Restart with the minimum. There is no catch-up debt.
+        </p>
+      )}
+      <p>
+        <b>{modes[mode]} action</b>
+        <br />
+        {standardAction(t, mode)}
+      </p>
       {prompts[t.pic] && (
         <p className="hint">
           <b>Practice tip</b> · {prompts[t.pic][weekday(view)]}
@@ -818,7 +1154,27 @@ function Focus({ t }) {
           </div>
         </>
       )}
-      <button className="primary wide" onClick={() => complete(t, mode)}>
+      {mode === 2 && (
+        <p className="hint">
+          <Sparkles size={16} /> Use the extra time only if you have capacity.
+          Completing the target is enough.
+        </p>
+      )}
+      <label>
+        What did you achieve? (optional)
+        <textarea
+          rows={2}
+          aria-label="Session evidence"
+          maxLength={500}
+          value={evidence}
+          onChange={(e) => setEvidence(e.target.value)}
+          placeholder="A solved problem, analysed position or revised paragraph…"
+        />
+      </label>
+      <button
+        className="primary wide"
+        onClick={() => complete(t, mode, evidence, recover)}
+      >
         Log {modes[mode].toLowerCase()} · {t.mins[mode]} min
       </button>
     </>
@@ -891,6 +1247,7 @@ function Settings() {
         )
       )
         throw Error();
+      if (!validateExtras(x)) throw Error("Invalid new fields");
       if (confirm("Replace local history and routines with this backup?")) {
         x.timer = null;
         localStorage.setItem(key, JSON.stringify(x));
@@ -932,7 +1289,7 @@ function Settings() {
         <input type="file" accept=".json" id="restore" onChange={restore} />
       </label>
       <small>
-        One More · Independent planner inspired by Ed Mylett’s book.
+        One More v{VERSION} · Independent planner inspired by Ed Mylett’s book.
       </small>
     </>
   );
